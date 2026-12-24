@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux Terminal Monitor - 模拟终端界面</title>
+<style>
+  /* ===== 全局重置 & 基础 ===== */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #0a0a0a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Courier New', 'Consolas', 'Liberation Mono', monospace;
+    padding: 20px;
+  }
+
+  /* ===== 终端外壳 ===== */
+  .terminal {
+    width: 1200px;
+    max-width: 100%;
+    background: #0d0d0d;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    box-shadow: 0 0 40px rgba(0, 180, 0, 0.08), 0 0 80px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* CRT 扫描线 */
+  .terminal::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.08) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* ===== 标题栏 ===== */
+  .terminal-header {
+    background: #1a1a1a;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #2a2a2a;
+    user-select: none;
+  }
+
+  .window-dots {
+    display: flex;
+    gap: 8px;
+    margin-right: 16px;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  .dot.red { background: #ff5f56; }
+  .dot.yellow { background: #ffbd2e; }
+  .dot.green { background: #27c93f; }
+
+  .terminal-title {
+    color: #888;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  .terminal-title span {
+    color: #4a4;
+  }
+
+  /* ===== 主体 ===== */
+  .terminal-body {
+    padding: 12px 16px 16px;
+    color: #b8b8b8;
+    font-size: 13px;
+    line-height: 1.5;
+    background: radial-gradient(ellipse at center, #0f1a0f 0%, #0a0a0a 100%);
+    text-shadow: 0 0 4px rgba(0, 200, 0, 0.12);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ===== 顶部提示 ===== */
+  .top-hints {
+    color: #5a7;
+    font-size: 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #1a2a1a;
+    padding-bottom: 6px;
+  }
+
+  .top-hints .hl {
+    color: #8c8;
+  }
+
+  /* ===== 多栏布局 ===== */
+  .columns {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .col {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .col-left {
+    flex: 0 0 260px;
+  }
+
+  .col-middle {
+    flex: 0 0 280px;
+  }
+
+  .col-right {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  /* ===== 面板通用 ===== */
+  .panel {
+    background: rgba(0, 20, 0, 0.3);
+    border: 1px solid #1a2a1a;
+    border-radius: 3px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+
+  .panel-title {
+    color: #5a7;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid #1a2a1a;
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+  }
+
+  /* ===== 日志区域 ===== */
+  .log-line {
+    color: #999;
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-all;
+  }
+
+  .log-line .key {
+    color: #8c8;
+  }
+
+  .log-line .num {
+    color: #6af;
+  }
+
+  .log-line .warn {
+    color: #ea6;
+  }
+
+  /* ===== 目录树 ===== */
+  .tree-item {
+    padding-left: 12px;
+    position: relative;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #9a9;
+  }
+
+  .tree-item::before {
+    content: "├── ";
+    color: #4a4;
+  }
+
+  .tree-item.root::before {
+    content: "└── ";
+  }
+
+  .tree-item .highlight {
+    color: #ada;
+  }
+
+  .tree-item .dim {
+    color: #676;
+  }
+
+  /* ===== 文件信息 ===== */
+  .file-info {
+    font-size: 11px;
+    line-height: 1.7;
+    color: #898;
+  }
+
+  .file-info .label {
+    color: #6a6;
+  }
+
+  .file-info .val {
+    color: #bbb;
+  }
+
+  .file-info .perm {
+    color: #5a5;
+  }
+
+  /* ===== 进程列表 ===== */
+  .proc-table {
+    width: 100%;
+    font-size: 11px;
+    border-collapse: collapse;
+  }
+
+  .proc-table th {
+    color: #5a7;
+    text-align: left;
+    padding: 2px 6px 2px 0;
+    border-bottom: 1px solid #1a2a1a;
+    font-weight: normal;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .proc-table td {
+    padding: 2px 6px 2px 0;
+    color: #9a9;
+  }
+
+  .proc-table .pid {
+    color: #6af;
+  }
+
+  .proc-table .user {
+    color: #ca6;
+  }
+
+  /* ===== Speedometer ===== */
+  .speedo-title {
+    color: #5a7;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .speedo-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 2px 0;
+    font-size: 11px;
+  }
+
+  .speedo-bar .label {
+    color: #6a6;
+    width: 28px;
+    text-align: right;
+  }
+
+  .speedo-bar .track {
+    flex: 1;
+    height: 10px;
+    background: #0a1a0a;
+    border: 1px solid #1a3a1a;
+    position: relative;
+    border-radius: 1px;
+  }
+
+  .speedo-bar .fill {
+    height: 100%;
+    background: #2a5a2a;
+    border-radius: 1px;
+  }
+
+  .speedo-bar .fill.active {
+    background: #4a4;
+    box-shadow: 0 0 6px rgba(0, 180, 0, 0.3);
+  }
+
+  .speedo-bar .val {
+    color: #8c8;
+    width: 50px;
+    text-align: right;
+  }
+
+  .speedo-info {
+    color: #676;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  .speedo-info .hl {
+    color: #ada;
+  }
+
+  /* ===== 键盘映射 ===== */
+  .key-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .key-cell {
+    background: #0f1a0f;
+    border: 1px solid #1a2a1a;
+    padding: 4px 2px;
+    text-align: center;
+    font-size: 12px;
+    color: #8a8;
+    font-family: 'Courier New', monospace;
+    border-radius: 2px;
+  }
+
+  .key-cell .sub {
+    display: block;
+    font-size: 9px;
+    color: #565;
+    margin-top: 1px;
+  }
+
+  .key-cell.highlight {
+    border-color: #3a5a3a;
+    color: #ada;
+    background: #0f1f0f;
+  }
+
+  /* ===== 底部状态栏 ===== */
+  .status-bar {
+    border-top: 1px solid #1a2a1a;
+    padding: 6px 16px;
+    background: #0d0d0d;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #565;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .status-bar .right {
+    color: #4a4;
+  }
+
+  /* ===== 光标闪烁 ===== */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background: #4a4;
+    animation: blink 1s step-end infinite;
+    vertical-align: text-bottom;
+    margin-left: 2px;
+  }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 900px) {
+    .col-left, .col-middle, .col-right {
+      flex: 1 1 100%;
+    }
+    .terminal-body {
+      padding: 8px 10px;
+    }
+    .key-grid {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="terminal">
+
+  <!-- 标题栏 -->
+  <div class="terminal-header">
+    <div class="window-dots">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+    </div>
+    <div class="terminal-title">
+      <span>root@monitor</span> ~ /var/log
+    </div>
+  </div>
+
+  <!-- 主体 -->
+  <div class="terminal-body">
+
+    <!-- 顶部提示 -->
+    <div class="top-hints">
+      <span class="hl">---------</span> Press <span class="hl">d</span> to enable detailed statistics <span class="hl">---------</span><br>
+      <span class="hl">---------</span> Press <span class="hl">i</span> to enable additional information <span class="hl">---------</span>
+    </div>
+
+    <!-- 多栏 -->
+    <div class="columns">
+
+      <!-- ===== 左栏：日志 + 目录树 ===== -->
+      <div class="col col-left">
+
+        <!-- 系统日志 -->
+        <div class="panel">
+          <div class="panel-title">▶ System Log</div>
+          <div class="log-line">
+            <span class="key">Setting up</span> libegl1:amd64 <span class="num">(1.7.0-1)</span> ...<br>
+            <span class="key">Setting up</span> vdpau-va-driver:amd64 <span class="num">(0.4-5)</span> ...<br>
+            <span class="key">Setting up</span> libgles1:amd64 <span class="num">(1.7.0-1)</span> ...<br>
+            <span class="key">Processing triggers</span> for libc-bin <span class="num">(2.31-0ubuntu9)</span> ...<br>
+            <span class="warn">[WARN]</span> deprecated config at /etc/apt/apt.conf.d/<br>
+            <span class="key">Setting up</span> mesa-va-drivers:amd64 <span class="num">(20.3.5-1)</span> ...<br>
+            <span class="key">Processing triggers</span> for man-db <span class="num">(2.9.1-1)</span> ...<br>
+            <span class="key">update-initramfs</span>: Generating /boot/initrd.img-5.4.0<br>
+          </div>
+        </div>
+
+        <!-- 目录树 -->
+        <div class="panel">
+          <div class="panel-title">▶ Device Tree</div>
+          <div class="tree-item"><span class="highlight">platform-18042-s</span><span class="dim">/</span></div>
+          <div class="tree-item"><span class="highlight">serio-1-event</span><span class="dim">/</span></div>
+          <div class="tree-item"><span class="highlight">event0</span></div>
+          <div class="tree-item"><span class="highlight">event1</span></div>
+          <div class="tree-item"><span class="highlight">event2</span></div>
+          <div class="tree-item"><span class="highlight">event3</span></div>
+          <div class="tree-item"><span class="highlight">event4</span></div>
+          <div class="tree-item root"><span class="highlight">mouse</span></div>
+        </div>
+
+        <!-- 文件属性 -->
+        <div class="panel">
+          <div class="panel-title">▶ File Attributes</div>
+          <div class="file-info">
+            <span class="label">File:</span> <span class="val">e:f2/power/runtime_enabled</span><br>
+            <span class="label">Size:</span> <span class="val">4096</span> &nbsp; <span class="label">IO Block:</span> <span class="val">4096</span><br>
+            <span class="label">Access:</span> <span class="perm">(0444/-r--r--r--)</span><br>
+            <span class="label">Access:</span> <span class="val">2017-03-16 11:42:34.39307599</span><br>
+            <span class="label">Modify:</span> <span class="val">2017-03-16 11:42:34.39307599</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ===== 中栏：进程 + Speedometer ===== -->
+      <div class="col col-middle">
+
+        <!-- 进程列表 -->
+        <div class="panel">
+          <div class="panel-title">▶ Processes</div>
+          <table class="proc-table">
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>USER</th>
+                <th>%CPU</th>
+                <th>%MEM</th>
+                <th>COMMAND</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="pid">1245</td><td class="user">netco</td><td>0.3</td><td>1.2</td><td>sshd</td></tr>
+              <tr><td class="pid">1892</td><td class="user">root</td><td>0.1</td><td>0.8</td><td>systemd</td></tr>
+              <tr><td class="pid">2047</td><td class="user">netco</td><td>1.2</td><td>2.1</td><td>nginx</td></tr>
+              <tr><td class="pid">2310</td><td class="user">root</td><td>0.0</td><td>0.3</td><td>cron</td></tr>
+              <tr><td class="pid">2783</td><td class="user">mysql</td><td>2.5</td><td>4.7</td><td>mysqld</td></tr>
+              <tr><td class="pid">3012</td><td class="user">root</td><td>0.0</td><td>0.1</td><td>dhclient</td></tr>
+              <tr><td class="pid">3456</td><td class="user">netco</td><td>0.8</td><td>1.5</td><td>python3</td></tr>
+              <tr><td class="pid">3890</td><td class="user">root</td><td>0.0</td><td>0.2</td><td>rsyslogd</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Speedometer 网速 -->
+        <div class="panel">
+          <div class="panel-title">▶ Speedometer</div>
+          <div class="speedo-title">TX: ens33</div>
+
+          <div class="speedo-bar">
+            <span class="label">10G</span>
+            <div class="track"><div class="fill" style="width: 2%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">1G</span>
+            <div class="track"><div class="fill" style="width: 5%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">100M</span>
+            <div class="track"><div class="fill" style="width: 8%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">10M</span>
+            <div class="track"><div class="fill active" style="width: 15%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">1M</span>
+            <div class="track"><div class="fill" style="width: 30%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">100K</span>
+            <div class="track"><div class="fill" style="width: 55%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+          <div class="speedo-bar">
+            <span class="label">10K</span>
+            <div class="track"><div class="fill" style="width: 80%;"></div></div>
+            <span class="val">0 B/s</span>
+          </div>
+
+          <div class="speedo-info">
+            RX: <span class="hl">ens33</span> &nbsp;|&nbsp; Current: <span class="hl">0 B/s</span> &nbsp;|&nbsp; Avg: <span class="hl">1.2 KB/s</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ===== 右栏：键盘映射 + 附加信息 ===== -->
+      <div class="col col-right">
+
+        <!-- 键盘映射 -->
+        <div class="panel">
+          <div class="panel-title">▶ Key Mappings</div>
+          <div class="key-grid">
+            <div class="key-cell">I <span class="sub">ins</span></div>
+            <div class="key-cell">A <span class="sub">app</span></div>
+            <div class="key-cell">&lt; <span class="sub">left</span></div>
+            <div class="key-cell">7 <span class="sub">pgup</span></div>
+            <div class="key-cell">s <span class="sub">sel</span></div>
+            <div class="key-cell">, <span class="sub">prev</span></div>
+            <div class="key-cell">6 <span class="sub">down</span></div>
+            <div class="key-cell">g <span class="sub">goto</span></div>
+            <div class="key-cell">9 <span class="sub">pgdn</span></div>
+            <div class="key-cell">T <span class="sub">top</span></div>
+            <div class="key-cell">] <span class="sub">next</span></div>
+            <div class="key-cell highlight">q <span class="sub">quit</span></div>
+          </div>
+        </div>
+
+        <!-- 系统信息 -->
+        <div class="panel">
+          <div class="panel-title">▶ System Info</div>
+          <div class="file-info">
+            <span class="label">Uptime:</span> <span class="val">12d 7h 34m</span><br>
+            <span class="label">Load:</span> <span class="val">0.08, 0.12, 0.15</span><br>
+            <span class="label">Mem:</span> <span class="val">1.2G / 3.9G</span><br>
+            <span class="label">Swap:</span> <span class="val">0B / 1.0G</span><br>
+            <span class="label">Disk:</span> <span class="val">12G / 40G (30%)</span><br>
+            <span class="label">Kernel:</span> <span class="val">5.4.0-26-generic</span><br>
+            <span class="label">Host:</span> <span class="val">monitor-srv-01</span>
+          </div>
+        </div>
+
+        <!-- 最近告警 -->
+        <div class="panel">
+          <div class="panel-title">▶ Recent Alerts</div>
+          <div class="log-line" style="font-size: 11px;">
+            <span class="warn">[ALERT]</span> disk /dev/sda1 usage 85%<br>
+            <span class="warn">[INFO]</span> sshd[1245]: accepted publickey for netco<br>
+            <span class="warn">[INFO]</span> systemd: Started Session 342 of user netco<br>
+            <span class="warn">[ALERT]</span> nginx[2047]: worker connections limit 768/768
+          </div>
+        </div>
+
+        <!-- 命令输入行 -->
+        <div class="panel" style="border-color: #2a3a2a; background: rgba(0, 10, 0, 0.5);">
+          <span style="color: #4a4;">root@monitor</span><span style="color: #888;">:</span><span style="color: #66a;">~</span><span style="color: #888;">$</span>
+          <span style="color: #aaa;">htop</span>
+          <span class="cursor"></span>
+        </div>
+
+      </div>
+
+    </div><!-- /columns -->
+
+  </div><!-- /terminal-body -->
+
+  <!-- 底部状态栏 -->
+  <div class="status-bar">
+    <span>NORMAL &nbsp;|&nbsp; 80x24 &nbsp;|&nbsp; UTF-8</span>
+    <span class="right">root@monitor-srv-01 &nbsp;|&nbsp; 2026-06-22 10:42:34</span>
+  </div>
+
+</div><!-- /terminal -->
+
+</body>
+</html>
