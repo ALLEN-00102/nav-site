@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多参数监护模拟器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: linear-gradient(145deg, #111827, #0d1320);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);
+            border: 1px solid #1e2a3a;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #1e2a3a;
+        }
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #4fc3f7;
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .header h1::before {
+            content: '♥';
+            color: #ef5350;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1a2538;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #4caf50;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .wave-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .wave-card {
+            background: #0b111e;
+            border-radius: 10px;
+            padding: 4px;
+            border: 1px solid #1e2a3a;
+            position: relative;
+            overflow: hidden;
+        }
+        .wave-card.full-width {
+            grid-column: 1 / -1;
+        }
+        .wave-card canvas {
+            width: 100%;
+            height: 100px;
+            display: block;
+            border-radius: 6px;
+            background: #080d18;
+        }
+        .wave-card.tall canvas {
+            height: 130px;
+        }
+        .wave-card .wave-label {
+            position: absolute;
+            top: 8px;
+            left: 12px;
+            font-size: 10px;
+            color: #4fc3f7;
+            opacity: 0.6;
+            letter-spacing: 1px;
+            font-weight: 300;
+            pointer-events: none;
+        }
+        .wave-card .wave-label.pleth-label { color: #7c4dff; }
+        .wave-card .wave-label.resp-label { color: #ffb74d; }
+
+        .vital-panel {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .vital-item {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 10px 12px;
+            border: 1px solid #1e2a3a;
+            text-align: center;
+        }
+        .vital-item .label {
+            font-size: 10px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .vital-item .value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #e2e8f0;
+            font-family: 'Courier New', monospace;
+        }
+        .vital-item .value .unit {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 400;
+        }
+        .vital-item.highlight .value { color: #4fc3f7; }
+        .vital-item.warning .value { color: #ff9800; }
+        .vital-item.critical .value { color: #ef5350; }
+        .vital-item.pleth .value { color: #7c4dff; }
+        .vital-item.resp .value { color: #ffb74d; }
+
+        .controls-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .controls-row .section-title {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            width: 100%;
+        }
+        .btn-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .btn-emergency {
+            padding: 7px 14px;
+            border: 1px solid #1e2a3a;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        .btn-emergency:hover {
+            background: #1a2538;
+            border-color: #4fc3f7;
+            transform: translateY(-1px);
+        }
+        .btn-emergency.active {
+            border-color: #4fc3f7;
+            background: rgba(79, 195, 247, 0.15);
+            box-shadow: 0 0 16px rgba(79, 195, 247, 0.08);
+        }
+        .btn-emergency.critical-btn.active {
+            border-color: #ef5350;
+            background: rgba(239, 83, 80, 0.15);
+            box-shadow: 0 0 16px rgba(239, 83, 80, 0.1);
+        }
+
+        .bottom-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 10px;
+            border-top: 1px solid #1e2a3a;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .hr-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .hr-control label {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .hr-control input[type="range"] {
+            width: 100px;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #1e2a3a;
+            border-radius: 2px;
+            outline: none;
+        }
+        .hr-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #4fc3f7;
+            cursor: pointer;
+            border: 2px solid #0a0e17;
+        }
+        .hr-control .hr-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #4fc3f7;
+            min-width: 40px;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+        }
+        .alarm-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .alarm-toggle label {
+            font-size: 12px;
+            color: #94a3b8;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .alarm-toggle input[type="checkbox"] {
+            width: 34px;
+            height: 18px;
+            -webkit-appearance: none;
+            background: #1e2a3a;
+            border-radius: 9px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .alarm-toggle input[type="checkbox"]::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 14px;
+            height: 14px;
+            background: #64748b;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
+        .alarm-toggle input[type="checkbox"]:checked {
+            background: #ef5350;
+        }
+        .alarm-toggle input[type="checkbox"]:checked::after {
+            left: 18px;
+            background: #fff;
+        }
+        .alarm-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+        .alarm-indicator .alarm-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #ef5350;
+            display: none;
+        }
+        .alarm-indicator .alarm-dot.active {
+            display: block;
+            animation: blink 0.5s ease-in-out infinite;
+        }
+
+        .event-panel {
+            background: #0b111e;
+            border-radius: 8px;
+            border: 1px solid #1e2a3a;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+        .event-panel::-webkit-scrollbar { width: 4px; }
+        .event-panel::-webkit-scrollbar-track { background: #0b111e; }
+        .event-panel::-webkit-scrollbar-thumb { background: #1e2a3a; border-radius: 2px; }
+        .event-panel .event-title {
+            font-size: 10px;
+            color: #64748b;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .event-panel .event-item {
+            font-size: 11px;
+            color: #94a3b8;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            gap: 10px;
+        }
+        .event-panel .event-item .event-time {
+            color: #64748b;
+            min-width: 60px;
+        }
+        .event-panel .event-item .event-msg.critical { color: #ef5350; }
+        .event-panel .event-item .event-msg.warning { color: #ff9800; }
+        .event-panel .event-item .event-msg.info { color: #4fc3f7; }
+
+        @media (max-width: 900px) {
+            .wave-grid { grid-template-columns: 1fr; }
+            .vital-panel { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .container { padding: 12px; }
+            .vital-panel { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>多参数监护模拟器</h1>
+        <div class="status-badge">
+            <span class="status-dot"></span>
+            <span>监测中 · 实时</span>
+        </div>
+    </div>
+
+    <div class="wave-grid">
+        <div class="wave-card full-width tall">
+            <canvas id="ecgCanvas"></canvas>
+            <div class="wave-label">ECG LEAD II</div>
+        </div>
+        <div class="wave-card">
+            <canvas id="plethCanvas"></canvas>
+            <div class="wave-label pleth-label">SpO₂ 容积波</div>
+        </div>
+        <div class="wave-card">
+            <canvas id="respCanvas"></canvas>
+            <div class="wave-label resp-label">呼吸波形</div>
+        </div>
+    </div>
+
+    <div class="vital-panel">
+        <div class="vital-item highlight">
+            <div class="label">心率 (HR)</div>
+            <div class="value" id="hrDisplay">72 <span class="unit">BPM</span></div>
+        </div>
+        <div class="vital-item pleth">
+            <div class="label">血氧 (SpO₂)</div>
+            <div class="value" id="spo2Display">98 <span class="unit">%</span></div>
+        </div>
+        <div class="vital-item">
+            <div class="label">血压 (NIBP)</div>
+            <div class="value" id="bpDisplay">120/80 <span class="unit">mmHg</span></div>
+        </div>
+        <div class="vital-item resp">
+            <div class="label">呼吸 (RR)</div>
+            <div class="value" id="respDisplay">16 <span class="unit">/min</span></div>
+        </div>
+        <div class="vital-item">
+            <div class="label">体温</div>
+            <div class="value" id="tempDisplay">36.8 <span class="unit">°C</span></div>
+        </div>
+        <div class="vital-item">
+            <div class="label">CO₂ (EtCO₂)</div>
+            <div class="value" id="co2Display">38 <span class="unit">mmHg</span></div>
+        </div>
+    </div>
+
+    <div class="controls-row">
+        <div class="section-title">⚡ 紧急情况切换</div>
+        <div class="btn-grid">
+            <button class="btn-emergency active" data-mode="normal" onclick="switchMode('normal')">正常窦性</button>
+            <button class="btn-emergency critical-btn" data-mode="vf" onclick="switchMode('vf')">室颤 VF</button>
+            <button class="btn-emergency critical-btn" data-mode="vt" onclick="switchMode('vt')">室速 VT</button>
+            <button class="btn-emergency critical-btn" data-mode="asystole" onclick="switchMode('asystole')">心搏停止</button>
+            <button class="btn-emergency" data-mode="af" onclick="switchMode('af')">房颤 AF</button>
+            <button class="btn-emergency critical-btn" data-mode="stemi" onclick="switchMode('stemi')">ST抬高 STEMI</button>
+            <button class="btn-emergency" data-mode="brady" onclick="switchMode('brady')">心动过缓</button>
+            <button class="btn-emergency" data-mode="tachy" onclick="switchMode('tachy')">心动过速</button>
+            <button class="btn-emergency" data-mode="hypoxia" onclick="switchMode('hypoxia')">低氧血症</button>
+            <button class="btn-emergency critical-btn" data-mode="pe" onclick="switchMode('pe')">肺栓塞 PE</button>
+        </div>
+    </div>
+
+    <div class="event-panel">
+        <div class="event-title">📋 报警事件记录</div>
+        <div class="event-list" id="eventList"></div>
+    </div>
+
+    <div class="bottom-bar">
+        <div class="hr-control">
+            <label>心率</label>
+            <input type="range" id="hrSlider" min="20" max="200" value="72" oninput="updateHR(this.value)">
+            <span class="hr-value" id="hrSliderValue">72</span>
+        </div>
+        <div class="alarm-toggle">
+            <label>
+                <input type="checkbox" id="alarmToggle" checked onchange="toggleAlarm(this.checked)">
+                <span>🔊 报警音</span>
+            </label>
+            <div class="alarm-indicator">
+                <span class="alarm-dot" id="alarmDot"></span>
+                <span id="alarmLabel" style="color:#94a3b8;font-size:11px;">待命中</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== Audio ====================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+let alarmInterval = null;
+let alarmEnabled = document.getElementById('alarmToggle').checked;
+
+function initAudio() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+}
+
+function playAlarmSound() {
+    if (!alarmEnabled) return;
+    initAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    stopAlarmSound();
+
+    const playBeep = () => {
+        const t = audioCtx.currentTime;
+        const o1 = audioCtx.createOscillator(), g1 = audioCtx.createGain();
+        o1.type = 'sawtooth';
+        o1.frequency.setValueAtTime(880, t); o1.frequency.setValueAtTime(960, t+0.12);
+        o1.frequency.setValueAtTime(880, t+0.25); o1.frequency.setValueAtTime(960, t+0.37);
+        g1.gain.setValueAtTime(0.12, t); g1.gain.exponentialRampToValueAtTime(0.001, t+0.5);
+        o1.connect(g1); g1.connect(audioCtx.destination);
+        o1.start(t); o1.stop(t+0.5);
+
+        const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+        o2.type = 'square';
+        o2.frequency.setValueAtTime(660, t); o2.frequency.setValueAtTime(720, t+0.12);
+        o2.frequency.setValueAtTime(660, t+0.25); o2.frequency.setValueAtTime(720, t+0.37);
+        g2.gain.setValueAtTime(0.06, t); g2.gain.exponentialRampToValueAtTime(0.001, t+0.5);
+        o2.connect(g2); g2.connect(audioCtx.destination);
+        o2.start(t); o2.stop(t+0.5);
+    };
+    playBeep();
+    alarmInterval = setInterval(playBeep, 1200);
+    document.getElementById('alarmDot').classList.add('active');
+    document.getElementById('alarmLabel').textContent = '⚠️ 报警中';
+    document.getElementById('alarmLabel').style.color = '#ef5350';
+}
+
+function stopAlarmSound() {
+    if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    document.getElementById('alarmDot').classList.remove('active');
+    document.getElementById('alarmLabel').textContent = '待命中';
+    document.getElementById('alarmLabel').style.color = '#94a3b8';
+}
+
+function toggleAlarm(enabled) {
+    alarmEnabled = enabled;
+    if (enabled && currentState.mode !== 'normal') playAlarmSound();
+    else stopAlarmSound();
+}
+
+// ==================== 状态 ====================
+const currentState = {
+    mode: 'normal',
+    bpm: 72,
+    time: 0,
+    writeIdx: 0,
+    bufLen: 500,
+    ecgBuf: [],
+    plethBuf: [],
+    respBuf: [],
+};
+currentState.ecgBuf = new Array(currentState.bufLen).fill(0);
+currentState.plethBuf = new Array(currentState.bufLen).fill(0);
+currentState.respBuf = new Array(currentState.bufLen).fill(0);
+
+const vitalSigns = {
+    normal:  { spo2: 98, bp: '120/80', resp: 16, temp: 36.8, co2: 38, bpmRange: [60,100] },
+    vf:      { spo2: 55, bp: '40/10',  resp: 5,  temp: 36.0, co2: 55, bpmRange: [0,0] },
+    vt:      { spo2: 72, bp: '65/35',  resp: 11, temp: 36.5, co2: 45, bpmRange: [150,220] },
+    asystole:{ spo2: 0,  bp: '0/0',    resp: 0,  temp: 35.5, co2: 60, bpmRange: [0,0] },
+    af:      { spo2: 94, bp: '110/70', resp: 18, temp: 36.8, co2: 40, bpmRange: [80,160] },
+    stemi:   { spo2: 90, bp: '95/55',  resp: 20, temp: 37.0, co2: 42, bpmRange: [60,100] },
+    brady:   { spo2: 93, bp: '95/60',  resp: 13, temp: 36.5, co2: 39, bpmRange: [35,55] },
+    tachy:   { spo2: 96, bp: '135/75', resp: 22, temp: 37.0, co2: 35, bpmRange: [110,160] },
+    hypoxia: { spo2: 75, bp: '105/65', resp: 26, temp: 36.8, co2: 48, bpmRange: [90,130] },
+    pe:      { spo2: 65, bp: '80/45',  resp: 30, temp: 37.2, co2: 52, bpmRange: [110,150] },
+};
+
+const modeDesc = {
+    normal:   { msg: '心律正常，波形规整', level: 'info' },
+    vf:       { msg: '⚠️ 室颤！立即除颤！', level: 'critical' },
+    vt:       { msg: '⚠️ 室性心动过速！', level: 'critical' },
+    asystole: { msg: '⚠️ 心搏停止！立即CPR！', level: 'critical' },
+    af:       { msg: '房颤心律，P波消失', level: 'warning' },
+    stemi:    { msg: '⚠️ ST段抬高，急性心梗！', level: 'critical' },
+    brady:    { msg: '心动过缓，观察处理', level: 'warning' },
+    tachy:    { msg: '心动过速，密切监测', level: 'warning' },
+    hypoxia:  { msg: '血氧下降，低氧血症', level: 'warning' },
+    pe:       { msg: '⚠️ 疑似肺栓塞！', level: 'critical' },
+};
+
+// ==================== Canvas 初始化 (一次性) ====================
+function initCanvas(id, logicalHeight) {
+    const canvas = document.getElementById(id);
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = rect.width - 8;
+    const h = logicalHeight || 100;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    return { canvas, ctx, w, h };
+}
+
+// 页面加载时一次性初始化所有 canvas
+const ecgC = initCanvas('ecgCanvas', 130);
+const plethC = initCanvas('plethCanvas', 100);
+const respC = initCanvas('respCanvas', 100);
+
+window.addEventListener('resize', () => {
+    // 重新初始化
+    Object.assign(ecgC, initCanvas('ecgCanvas', 130));
+    Object.assign(plethC, initCanvas('plethCanvas', 100));
+    Object.assign(respC, initCanvas('respCanvas', 100));
+});
+
+// ==================== 波形绘制 ====================
+function drawWave(ctx, w, h, buffer, color, amp) {
+    const centerY = h / 2;
+    ctx.clearRect(0, 0, w, h);
+
+    // 网格
+    ctx.strokeStyle = 'rgba(79,195,247,0.05)';
+    ctx.lineWidth = 0.5;
+    for (let x=0; x<w; x+=10) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+    for (let y=0; y<h; y+=10) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+
+    // 基线
+    ctx.strokeStyle = 'rgba(79,195,247,0.08)';
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(0, centerY); ctx.lineTo(w, centerY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 波形
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 4;
+
+    const len = buffer.length;
+    for (let i=0; i<len; i++) {
+        const x = (i/len) * w;
+        const y = centerY - buffer[i] * amp;
+        if (i===0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+}
+
+// ==================== 波形生成 ====================
+function genECG(mode, bpm, time) {
+    const hr = Math.max(bpm, 1);
+    const beat = 60 / hr;
+    const p = (time % beat) / beat;
+    switch (mode) {
+        case 'normal': case 'brady': case 'tachy': return normECG(p);
+        case 'vf':
+            return 0.6*Math.sin(time*50*3.7)*Math.sin(time*50*1.3) + 0.4*Math.sin(time*50*5.1+1)*Math.cos(time*50*2.3) + 0.3*Math.sin(time*50*7.3+2);
+        case 'vt':
+            if (p<0.35) { const x=p/0.35; return 1.2*Math.sin(x*Math.PI)*(1-Math.pow(x-0.5,2)*1.5); }
+            if (p<0.55) { const x=(p-0.35)/0.20; return 0.1*Math.sin(x*Math.PI); }
+            return 0;
+        case 'asystole': return (Math.random()-0.5)*0.02;
+        case 'af': return afECG(p, time);
+        case 'stemi': return stemiECG(p);
+        case 'hypoxia': case 'pe': return normECG(p)*0.85 + (Math.random()-0.5)*0.05;
+        default: return normECG(p);
+    }
+}
+function normECG(p) {
+    if (p<0.12) { const x=p/0.12; return 0.12*Math.sin(x*Math.PI)*(1-Math.pow(x-0.5,2)*2); }
+    if (p<0.22) {
+        const x=(p-0.12)/0.10;
+        if (x<0.15) return -0.15*Math.sin(x/0.15*Math.PI*0.5);
+        if (x<0.55) return 1.0*Math.sin((x-0.15)/0.4*Math.PI);
+        if (x<0.75) return -0.2*Math.sin((x-0.55)/0.2*Math.PI);
+        return 0;
+    }
+    if (p<0.32) return 0.02;
+    if (p<0.52) { const x=(p-0.32)/0.20; return 0.25*Math.sin(x*Math.PI); }
+    return 0;
+}
+function afECG(p, time) {
+    const base = (Math.random()-0.5)*0.08 + 0.03*Math.sin(time*30);
+    if (p<0.20) {
+        const x=p/0.20;
+        if (x<0.15) return base-0.1*Math.sin(x/0.15*Math.PI*0.5);
+        if (x<0.55) return base+0.9*Math.sin((x-0.15)/0.4*Math.PI);
+        if (x<0.75) return base-0.15*Math.sin((x-0.55)/0.2*Math.PI);
+        return base;
+    }
+    if (p<0.38) { const x=(p-0.20)/0.18; return base+0.15*Math.sin(x*Math.PI); }
+    return base;
+}
+function stemiECG(p) {
+    if (p<0.12) { const x=p/0.12; return 0.12*Math.sin(x*Math.PI)*(1-Math.pow(x-0.5,2)*2); }
+    if (p<0.22) {
+        const x=(p-0.12)/0.10;
+        if (x<0.15) return -0.15*Math.sin(x/0.15*Math.PI*0.5);
+        if (x<0.55) return 1.0*Math.sin((x-0.15)/0.4*Math.PI);
+        if (x<0.75) return -0.2*Math.sin((x-0.55)/0.2*Math.PI);
+        return 0;
+    }
+    if (p<0.42) return 0.25+0.05*Math.sin((p-0.22)/0.20*Math.PI);
+    if (p<0.58) { const x=(p-0.42)/0.16; return 0.25-0.30*Math.sin(x*Math.PI); }
+    return 0;
+}
+function genPleth(mode, bpm, time) {
+    const hr = Math.max(bpm,1);
+    const beat = 60/hr;
+    const p = (time%beat)/beat;
+    if (mode==='asystole') return (Math.random()-0.5)*0.02;
+    if (mode==='vf') return (Math.random()-0.5)*0.15;
+    let amp = (mode==='hypoxia'||mode==='pe') ? 0.5 : 1.0;
+    if (p<0.08) { const x=p/0.08; return amp*(0.6*Math.sin(x*Math.PI*0.8)+0.4*Math.sin(x*Math.PI)); }
+    if (p<0.35) { const x=(p-0.08)/0.27; return amp*(0.85*Math.exp(-x*3)+0.15*Math.sin((1-x)*Math.PI*0.5)); }
+    return amp*0.05*Math.sin(p*2*Math.PI)+(Math.random()-0.5)*amp*0.02;
+}
+function genResp(mode, time) {
+    const rr = vitalSigns[mode] ? vitalSigns[mode].resp : 16;
+    const rate = Math.max(rr,1);
+    const period = 60/rate;
+    const p = (time%period)/period;
+    if (mode==='asystole') return (Math.random()-0.5)*0.03;
+    let amp = (mode==='hypoxia'||mode==='pe') ? 1.3 : 1.0;
+    if (mode==='vf'||mode==='vt') amp = 0.6;
+    if (p<0.45) { const x=p/0.45; return amp*Math.sin(x*Math.PI*0.9); }
+    else { const x=(p-0.45)/0.55; return amp*Math.sin(Math.PI*0.9+x*Math.PI*0.9); }
+}
+
+// ==================== 更新界面 ====================
+function updateVitals(mode) {
+    const v = vitalSigns[mode] || vitalSigns.normal;
+    document.getElementById('spo2Display').innerHTML = v.spo2 + ' <span class="unit">%</span>';
+    document.getElementById('bpDisplay').innerHTML = v.bp + ' <span class="unit">mmHg</span>';
+    document.getElementById('respDisplay').innerHTML = v.resp + ' <span class="unit">/min</span>';
+    document.getElementById('tempDisplay').innerHTML = v.temp + ' <span class="unit">°C</span>';
+    document.getElementById('co2Display').innerHTML = v.co2 + ' <span class="unit">mmHg</span>';
+    if (mode==='vf'||mode==='asystole') {
+        document.getElementById('hrDisplay').innerHTML = '— <span class="unit">BPM</span>';
+    } else {
+        document.getElementById('hrDisplay').innerHTML = Math.round(currentState.bpm) + ' <span class="unit">BPM</span>';
+    }
+    document.querySelectorAll('.vital-item').forEach(el => el.classList.remove('warning','critical'));
+    const crit = ['vf','vt','asystole','pe'];
+    const warn = ['brady','tachy','stemi','hypoxia'];
+    if (crit.includes(mode)) document.querySelectorAll('.vital-item')[0].classList.add('critical');
+    else if (warn.includes(mode)) document.querySelectorAll('.vital-item')[0].classList.add('warning');
+}
+
+function addEvent(mode) {
+    const d = modeDesc[mode];
+    if (!d) return;
+    const now = new Date().toTimeString().slice(0,8);
+    const list = document.getElementById('eventList');
+    const item = document.createElement('div');
+    item.className = 'event-item';
+    item.innerHTML = `<span class="event-time">${now}</span><span class="event-msg ${d.level}">${d.msg}</span>`;
+    list.prepend(item);
+    while (list.children.length > 20) list.removeChild(list.lastChild);
+}
+
+function switchMode(mode) {
+    currentState.mode = mode;
+    currentState.time = 0;
+    currentState.writeIdx = 0;
+    currentState.ecgBuf = new Array(currentState.bufLen).fill(0);
+    currentState.plethBuf = new Array(currentState.bufLen).fill(0);
+    currentState.respBuf = new Array(currentState.bufLen).fill(0);
+
+    document.querySelectorAll('.btn-emergency').forEach(b => b.classList.remove('active'));
+    document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+
+    const v = vitalSigns[mode];
+    if (mode==='vf'||mode==='asystole') {
+        document.getElementById('hrSlider').value = 0;
+        document.getElementById('hrSliderValue').textContent = '—';
+        currentState.bpm = 0;
+    } else {
+        let t = Math.round((v.bpmRange[0]+v.bpmRange[1])/2);
+        if (mode==='normal') t=72; else if (mode==='brady') t=45; else if (mode==='tachy') t=130; else if (mode==='vt') t=180;
+        document.getElementById('hrSlider').value = t;
+        document.getElementById('hrSliderValue').textContent = t;
+        currentState.bpm = t;
+    }
+    updateVitals(mode);
+    addEvent(mode);
+    stopAlarmSound();
+    if (alarmEnabled && mode!=='normal') setTimeout(()=>playAlarmSound(),200);
+}
+
+function updateHR(value) {
+    const val = parseInt(value);
+    currentState.bpm = val;
+    document.getElementById('hrSliderValue').textContent = val;
+    if (currentState.mode!=='vf'&&currentState.mode!=='asystole') {
+        document.getElementById('hrDisplay').innerHTML = val + ' <span class="unit">BPM</span>';
+    }
+}
+
+// ==================== 主循环 ====================
+function renderLoop() {
+    const dt = 1 / (currentState.bufLen * 0.15);
+    const samples = 3;
+    const idx = currentState.writeIdx;
+
+    for (let i=0; i<samples; i++) {
+        currentState.time += dt;
+        currentState.ecgBuf[idx] = genECG(currentState.mode, currentState.bpm, currentState.time);
+        currentState.plethBuf[idx] = genPleth(currentState.mode, currentState.bpm, currentState.time);
+        currentState.respBuf[idx] = genResp(currentState.mode, currentState.time);
+        currentState.writeIdx = (idx + i + 1) % currentState.bufLen;
+    }
+
+    const ecgColor = (['vf','vt','asystole'].includes(currentState.mode)) ? '#ef5350' : '#4fc3f7';
+    const plethColor = (['hypoxia','pe','asystole','vf'].includes(currentState.mode)) ? '#ef5350' : '#7c4dff';
+    const respColor = (['asystole','vf'].includes(currentState.mode)) ? '#ef5350' : '#ffb74d';
+
+    drawWave(ecgC.ctx, ecgC.w, ecgC.h, currentState.ecgBuf, ecgColor, 50);
+    drawWave(plethC.ctx, plethC.w, plethC.h, currentState.plethBuf, plethColor, 40);
+    drawWave(respC.ctx, respC.w, respC.h, currentState.respBuf, respColor, 35);
+
+    requestAnimationFrame(renderLoop);
+}
+
+renderLoop();
+</script>
+</body>
+</html>
