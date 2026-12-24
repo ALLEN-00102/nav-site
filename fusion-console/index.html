@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聚变堆中心螺管 · 高温超导线圈性能测试 模拟面板</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            background: #000812;
+            color: #c8e6ff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        .dashboard {
+            width: 100vw;
+            height: 100vh;
+            min-width: 1366px;
+            min-height: 768px;
+            background:
+                radial-gradient(ellipse at 15% 25%, rgba(0,100,200,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 85% 75%, rgba(0,180,255,0.05) 0%, transparent 50%),
+                linear-gradient(180deg, #000812 0%, #00162e 50%, #000812 100%);
+            display: flex;
+            flex-direction: column;
+            padding: 12px 20px 10px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dashboard::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: repeating-linear-gradient(
+                0deg, transparent, transparent 2px,
+                rgba(0,200,255,0.01) 2px, rgba(0,200,255,0.01) 4px
+            );
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* 顶部标题栏 */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 12px 8px 12px;
+            position: relative;
+            flex-shrink: 0;
+            border-bottom: 1px solid rgba(0,180,255,0.1);
+        }
+        .header-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: #f7931e;
+            text-shadow: 0 0 20px rgba(247,147,30,0.3), 0 0 60px rgba(247,147,30,0.08);
+            letter-spacing: 4px;
+            text-align: center;
+        }
+        .header-title small {
+            font-size: 14px;
+            font-weight: 400;
+            color: rgba(200,230,255,0.4);
+            letter-spacing: 2px;
+            margin-left: 12px;
+        }
+        .header-right {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .task-tag {
+            background: rgba(0,255,136,0.1);
+            border: 1px solid rgba(0,255,136,0.25);
+            border-radius: 4px;
+            padding: 2px 12px;
+            color: #00ff88;
+            font-size: 12px;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .task-tag .dot {
+            width: 6px; height: 6px;
+            background: #00ff88;
+            border-radius: 50%;
+            animation: blink 1.2s ease-in-out infinite;
+        }
+        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.15; } }
+        .clock {
+            color: #4dc9f6;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        /* 主体网格 - 上8下4 带交互区 */
+        .main-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.2fr 1fr 1fr 1.2fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 8px;
+            padding-top: 8px;
+            min-height: 0;
+        }
+
+        .panel {
+            background: rgba(0,25,55,0.5);
+            border: 1px solid rgba(0,180,255,0.1);
+            border-radius: 5px;
+            padding: 6px 10px;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+        }
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(0,180,255,0.35), transparent);
+        }
+        .panel-title {
+            font-size: 11px;
+            color: rgba(77,201,246,0.65);
+            letter-spacing: 1.5px;
+            margin-bottom: 3px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .panel-title .indicator {
+            width: 3px; height: 12px;
+            background: #4dc9f6;
+            border-radius: 2px;
+        }
+        .panel-content {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+        }
+
+        /* 交互操作区 - 第1行第1列跨行 */
+        .interact-panel {
+            grid-row: 1 / 3;
+        }
+
+        .interact-area {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            height: 100%;
+        }
+
+        .interact-group {
+            background: rgba(0,40,80,0.12);
+            border-radius: 4px;
+            padding: 6px 10px;
+        }
+        .interact-group .group-title {
+            font-size: 10px;
+            color: rgba(200,230,255,0.35);
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .slider-row label {
+            font-size: 10px;
+            color: rgba(200,230,255,0.5);
+            width: 48px;
+            flex-shrink: 0;
+        }
+        .slider-row input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 3px;
+            background: rgba(77,201,246,0.15);
+            border-radius: 2px;
+            outline: none;
+        }
+        .slider-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: #4dc9f6;
+            cursor: pointer;
+            box-shadow: 0 0 6px rgba(77,201,246,0.4);
+        }
+        .slider-row .slider-value {
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+            width: 52px;
+            text-align: right;
+            color: #4dc9f6;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .ctrl-btn {
+            padding: 4px 12px;
+            border: 1px solid rgba(77,201,246,0.2);
+            background: rgba(77,201,246,0.06);
+            color: #4dc9f6;
+            border-radius: 3px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+        .ctrl-btn:hover {
+            background: rgba(77,201,246,0.15);
+            border-color: rgba(77,201,246,0.4);
+        }
+        .ctrl-btn.active {
+            background: rgba(0,255,136,0.15);
+            border-color: #00ff88;
+            color: #00ff88;
+        }
+        .ctrl-btn.danger {
+            border-color: rgba(255,100,100,0.3);
+            color: #ff6b6b;
+        }
+        .ctrl-btn.danger:hover {
+            background: rgba(255,100,100,0.15);
+        }
+        .ctrl-btn.warning {
+            border-color: rgba(255,215,0,0.3);
+            color: #ffd700;
+        }
+        .ctrl-btn.warning:hover {
+            background: rgba(255,215,0,0.15);
+        }
+        .ctrl-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .status-log {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            background: rgba(0,15,30,0.3);
+            border-radius: 3px;
+            padding: 4px 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            line-height: 1.6;
+        }
+        .status-log .log-entry {
+            color: rgba(200,230,255,0.4);
+            border-bottom: 1px solid rgba(77,201,246,0.03);
+            padding: 1px 0;
+        }
+        .status-log .log-entry .log-time {
+            color: rgba(77,201,246,0.3);
+            margin-right: 6px;
+        }
+        .status-log .log-entry .log-ok { color: #00ff88; }
+        .status-log .log-entry .log-warn { color: #ffd700; }
+        .status-log .log-entry .log-err { color: #ff6b6b; }
+        .status-log .log-entry .log-info { color: #4dc9f6; }
+
+        /* 状态灯 */
+        .led-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px;
+            height: 100%;
+        }
+        .led-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,40,80,0.1);
+            border-radius: 3px;
+            padding: 1px;
+        }
+        .led-item .led-circle {
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            margin-bottom: 1px;
+            transition: all 0.3s;
+        }
+        .led-item .led-circle.green { background: #00ff88; box-shadow: 0 0 8px rgba(0,255,136,0.4); animation: ledPulse 2s infinite; }
+        .led-item .led-circle.yellow { background: #ffd700; box-shadow: 0 0 8px rgba(255,215,0,0.3); }
+        .led-item .led-circle.red { background: #ff4444; box-shadow: 0 0 8px rgba(255,68,68,0.4); animation: ledPulse 1s infinite; }
+        .led-item .led-circle.off { background: #1a2a3a; box-shadow: none; }
+        .led-item .led-label { font-size: 8px; color: rgba(200,230,255,0.35); }
+        .led-item .led-value { font-size: 9px; font-weight: 600; transition: color 0.3s; }
+        @keyframes ledPulse { 0%,100% { box-shadow: 0 0 4px; } 50% { box-shadow: 0 0 12px; } }
+
+        /* 计时器 */
+        .timer-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+        .timer-box .timer-label { font-size: 9px; color: rgba(200,230,255,0.25); letter-spacing: 2px; }
+        .timer-box .timer-value {
+            font-size: 34px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            color: #4dc9f6;
+            text-shadow: 0 0 20px rgba(77,201,246,0.2);
+            letter-spacing: 3px;
+        }
+
+        /* 参数 */
+        .param-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3px;
+            height: 100%;
+        }
+        .param-item {
+            background: rgba(0,40,80,0.1);
+            border-radius: 3px;
+            padding: 3px 6px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+        .param-item .label { font-size: 8px; color: rgba(200,230,255,0.3); }
+        .param-item .value { font-size: 16px; font-weight: 700; font-family: 'Courier New', monospace; transition: color 0.3s; }
+        .param-item .value.cyan { color: #4dc9f6; }
+        .param-item .value.green { color: #00ff88; }
+        .param-item .value.orange { color: #f7931e; }
+        .param-item .value.pink { color: #ff6b9d; }
+        .param-item .value.red { color: #ff4444; }
+        .param-item .unit { font-size: 9px; color: rgba(200,230,255,0.25); font-weight: 400; margin-left: 2px; }
+
+        .chart-container { width: 100%; height: 100%; }
+
+        /* 底部监控 */
+        .cam-grid {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .cam-feed {
+            background: rgba(0,15,30,0.6);
+            border: 1px solid rgba(0,180,255,0.08);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .cam-feed .cam-header {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 8px;
+            background: rgba(0,0,0,0.35);
+            font-size: 9px;
+            color: rgba(200,230,255,0.4);
+            flex-shrink: 0;
+        }
+        .cam-feed .cam-header .cam-tag { color: #4dc9f6; }
+        .cam-feed .cam-header .cam-status { color: #00ff88; }
+        .cam-feed .cam-body {
+            flex: 1;
+            min-height: 0;
+            background: #000a14;
+            position: relative;
+        }
+        .cam-feed .cam-body canvas { width: 100%; height: 100%; display: block; }
+        .cam-feed .cam-body .cam-label {
+            position: absolute;
+            bottom: 3px; left: 6px;
+            font-size: 9px;
+            color: rgba(200,230,255,0.3);
+            letter-spacing: 1px;
+        }
+
+        /* 右侧看板 */
+        .board-panel {
+            grid-row: 1 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .board-section {
+            background: rgba(0,25,55,0.3);
+            border: 1px solid rgba(0,180,255,0.06);
+            border-radius: 4px;
+            padding: 5px 8px;
+            flex: 1;
+        }
+        .board-section .board-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: #f7931e;
+            letter-spacing: 2px;
+        }
+        .board-section .board-title small {
+            font-size: 8px;
+            color: rgba(200,230,255,0.2);
+            font-weight: 400;
+            margin-left: 4px;
+        }
+        .board-list { list-style: none; padding: 0; }
+        .board-list li {
+            padding: 2px 0;
+            font-size: 9px;
+            color: rgba(200,230,255,0.55);
+            border-bottom: 1px solid rgba(0,180,255,0.03);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.3s;
+        }
+        .board-list li .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: rgba(0,180,255,0.06);
+            color: #4dc9f6;
+            font-size: 7px;
+            flex-shrink: 0;
+        }
+        .board-list li .step-status { margin-left: auto; font-size: 8px; }
+        .board-list li .step-status.done { color: #00ff88; }
+        .board-list li .step-status.doing { color: #ffd700; }
+        .board-list li .step-status.pending { color: rgba(200,230,255,0.15); }
+
+        .health-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+        }
+        .health-bar .health-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00ff88;
+            font-family: 'Courier New', monospace;
+        }
+        .health-bar .bar-track {
+            flex: 1;
+            height: 4px;
+            background: rgba(0,40,80,0.3);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .health-bar .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #4dc9f6);
+            border-radius: 2px;
+            transition: width 0.5s;
+        }
+
+        /* 报警闪烁 */
+        .alarm-flash {
+            animation: alarmFlash 0.6s ease-in-out infinite;
+        }
+        @keyframes alarmFlash {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        ::-webkit-scrollbar { width: 2px; }
+        ::-webkit-scrollbar-track { background: rgba(0,30,60,0.2); }
+        ::-webkit-scrollbar-thumb { background: rgba(0,180,255,0.2); border-radius: 2px; }
+
+        @media (max-width: 1600px) {
+            .dashboard { padding: 8px 14px 6px 14px; }
+            .header-title { font-size: 22px; }
+            .header-title small { font-size: 12px; }
+            .timer-box .timer-value { font-size: 28px; }
+            .param-item .value { font-size: 14px; }
+            .slider-row .slider-value { font-size: 10px; width: 44px; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- 顶部 -->
+    <div class="header">
+        <div class="header-title">
+            聚变堆中心螺管 · 高温超导线圈性能测试
+            <small>CFETR · 聚变工程实验堆</small>
+        </div>
+        <div class="header-right">
+            <span class="task-tag"><span class="dot"></span>当前任务 通电测试</span>
+            <span class="clock" id="clockDisplay">--:--:--</span>
+        </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main-grid">
+
+        <!-- ======== 第1列：交互操作区 ======== -->
+        <div class="panel interact-panel">
+            <div class="panel-title"><span class="indicator"></span>操控中心</div>
+            <div class="panel-content interact-area">
+
+                <!-- 电流控制 -->
+                <div class="interact-group">
+                    <div class="group-title">⚡ 励磁电流控制</div>
+                    <div class="slider-row">
+                        <label>目标电流</label>
+                        <input type="range" id="currentSlider" min="0" max="16" value="12.45" step="0.05">
+                        <span class="slider-value" id="currentDisplay">12.45 kA</span>
+                    </div>
+                </div>
+
+                <!-- 状态控制按钮 -->
+                <div class="interact-group">
+                    <div class="group-title">🎮 系统控制</div>
+                    <div class="btn-row">
+                        <button class="ctrl-btn active" id="btnStartup">▶ 启动</button>
+                        <button class="ctrl-btn" id="btnStandby">⏸ 待机</button>
+                        <button class="ctrl-btn danger" id="btnShutdown">⏹ 停机</button>
+                        <button class="ctrl-btn warning" id="btnQuenchTest">⚠ 失超模拟</button>
+                        <button class="ctrl-btn" id="btnResetLog">⟳ 清日志</button>
+                    </div>
+                </div>
+
+                <!-- 状态选择 -->
+                <div class="interact-group">
+                    <div class="group-title">📊 显示模式</div>
+                    <div class="btn-row">
+                        <button class="ctrl-btn active" id="modeNormal">标准模式</button>
+                        <button class="ctrl-btn" id="modeDetail">详细模式</button>
+                        <button class="ctrl-btn" id="modeCompact">精简模式</button>
+                    </div>
+                </div>
+
+                <!-- 系统日志 -->
+                <div class="interact-group" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+                    <div class="group-title">📋 系统日志</div>
+                    <div class="status-log" id="statusLog">
+                        <div class="log-entry"><span class="log-time">[00:00:00]</span><span class="log-ok">✓ 系统初始化完成</span></div>
+                        <div class="log-entry"><span class="log-time">[00:00:01]</span><span class="log-info">ℹ 低温系统就绪 4.2K</span></div>
+                        <div class="log-entry"><span class="log-time">[00:00:02]</span><span class="log-ok">✓ 线圈绝缘测试通过</span></div>
+                        <div class="log-entry"><span class="log-time">[00:00:03]</span><span class="log-info">ℹ 励磁电流爬升中...</span></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- 第2列上：状态灯 -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>系统状态</div>
+            <div class="panel-content led-grid" id="ledGrid">
+                <div class="led-item" data-led="power"><div class="led-circle green"></div><span class="led-label">主电源</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="cryo"><div class="led-circle green"></div><span class="led-label">低温系统</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="magnet"><div class="led-circle green"></div><span class="led-label">磁体供电</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="daq"><div class="led-circle green"></div><span class="led-label">数据采集</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="vacuum"><div class="led-circle yellow"></div><span class="led-label">真空系统</span><span class="led-value" style="color:#ffd700">◆</span></div>
+                <div class="led-item" data-led="quench"><div class="led-circle green"></div><span class="led-label">失超保护</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="cooling"><div class="led-circle green"></div><span class="led-label">冷却循环</span><span class="led-value" style="color:#00ff88">●</span></div>
+                <div class="led-item" data-led="backup"><div class="led-circle off"></div><span class="led-label">备用通道</span><span class="led-value" style="color:rgba(200,230,255,0.15)">○</span></div>
+            </div>
+        </div>
+
+        <!-- 第3列上：计时 -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>运行计时</div>
+            <div class="panel-content timer-box">
+                <span class="timer-label">通电测试已运行</span>
+                <span class="timer-value" id="runTime">00:45:37</span>
+            </div>
+        </div>
+
+        <!-- 第4列上：右侧看板 -->
+        <div class="panel board-panel">
+            <div class="board-section">
+                <div class="board-title">BEST <small>日工作计划</small></div>
+                <ul class="board-list" id="workPlan">
+                    <li id="step1"><span class="step-num">1</span> 低温系统预冷 <span class="step-status done">✓</span></li>
+                    <li id="step2"><span class="step-num">2</span> 绝缘电阻测试 <span class="step-status done">✓</span></li>
+                    <li id="step3"><span class="step-num">3</span> 励磁电流爬升 <span class="step-status doing">●</span></li>
+                    <li id="step4"><span class="step-num">4</span> 稳态磁场保持 <span class="step-status pending">○</span></li>
+                    <li id="step5"><span class="step-num">5</span> 失超保护联调 <span class="step-status pending">○</span></li>
+                    <li id="step6"><span class="step-num">6</span> 数据汇总报告 <span class="step-status pending">○</span></li>
+                </ul>
+            </div>
+            <div class="board-section">
+                <div style="font-size:9px;color:rgba(200,230,255,0.25);letter-spacing:1px;">系统健康度</div>
+                <div class="health-bar">
+                    <span class="health-value" id="healthValue">92%</span>
+                    <div class="bar-track"><div class="bar-fill" id="healthFill" style="width:92%"></div></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:8px;color:rgba(200,230,255,0.15);margin-top:3px;">
+                    <span id="deviceOnline">设备在线: 7/8</span>
+                    <span id="dataLatency">数据延迟: 12ms</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第2行：参数 / 3D线圈 / 图表×2 -->
+        <!-- 参数 -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>关键参数</div>
+            <div class="panel-content param-grid" id="paramGrid">
+                <div class="param-item"><span class="label">电流 (I)</span><span class="value cyan" id="paramCurrent">12.45 <span class="unit">kA</span></span></div>
+                <div class="param-item"><span class="label">电压 (U)</span><span class="value green" id="paramVoltage">2.18 <span class="unit">V</span></span></div>
+                <div class="param-item"><span class="label">磁场 (B)</span><span class="value orange" id="paramField">14.6 <span class="unit">T</span></span></div>
+                <div class="param-item"><span class="label">励磁能量</span><span class="value pink" id="paramEnergy">2.84 <span class="unit">MJ</span></span></div>
+            </div>
+        </div>
+
+        <!-- 3D线圈 -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>超导线圈结构</div>
+            <div class="panel-content" style="display:flex;align-items:center;justify-content:center;">
+                <svg viewBox="0 0 140 100" width="100%" height="100%" style="max-height:100%;" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="cg1" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#4dc9f6" stop-opacity="0.25"/>
+                            <stop offset="50%" stop-color="#00ff88" stop-opacity="0.4"/>
+                            <stop offset="100%" stop-color="#4dc9f6" stop-opacity="0.25"/>
+                        </linearGradient>
+                        <filter id="glow"><feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    </defs>
+                    <ellipse cx="70" cy="50" rx="45" ry="30" fill="none" stroke="url(#cg1)" stroke-width="2.5" filter="url(#glow)" opacity="0.8"/>
+                    <ellipse cx="70" cy="50" rx="36" ry="24" fill="none" stroke="rgba(77,201,246,0.2)" stroke-width="2" opacity="0.5"/>
+                    <ellipse cx="70" cy="50" rx="27" ry="18" fill="none" stroke="rgba(77,201,246,0.15)" stroke-width="1.5" opacity="0.4"/>
+                    <ellipse cx="70" cy="50" rx="18" ry="10" fill="none" stroke="rgba(77,201,246,0.12)" stroke-width="1.2" opacity="0.3"/>
+                    <circle cx="70" cy="50" r="4" fill="none" stroke="#00ff88" stroke-width="0.8" opacity="0.4"/>
+                    <circle cx="70" cy="50" r="1.5" fill="#00ff88" opacity="0.6"/>
+                    <text x="70" y="96" text-anchor="middle" fill="rgba(200,230,255,0.15)" font-size="6">中心螺管线圈</text>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 磁场趋势 -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>磁场趋势 <span style="font-size:8px;color:rgba(200,230,255,0.2);margin-left:auto;" id="trendLabel">实时</span></div>
+            <div class="panel-content"><div id="chartTrend" class="chart-container"></div></div>
+        </div>
+
+        <!-- 电流波形 (自右向左滚动) -->
+        <div class="panel">
+            <div class="panel-title"><span class="indicator"></span>电流波形 <span style="font-size:8px;color:rgba(200,230,255,0.2);margin-left:auto;" id="waveLabel">← 滚动</span></div>
+            <div class="panel-content"><div id="chartWave" class="chart-container"></div></div>
+        </div>
+
+        <!-- 底部监控 4路 -->
+        <div class="cam-grid">
+            <div class="cam-feed">
+                <div class="cam-header"><span class="cam-tag">CAM-01</span><span class="cam-status">● 在线</span></div>
+                <div class="cam-body"><canvas id="cam1"></canvas><span class="cam-label">测试平台 A区</span></div>
+            </div>
+            <div class="cam-feed">
+                <div class="cam-header"><span class="cam-tag">CAM-02</span><span class="cam-status">● 在线</span></div>
+                <div class="cam-body"><canvas id="cam2"></canvas><span class="cam-label">低温系统</span></div>
+            </div>
+            <div class="cam-feed">
+                <div class="cam-header"><span class="cam-tag">CAM-03</span><span class="cam-status">● 在线</span></div>
+                <div class="cam-body"><canvas id="cam3"></canvas><span class="cam-label">电源控制室</span></div>
+            </div>
+            <div class="cam-feed">
+                <div class="cam-header"><span class="cam-tag">CAM-04</span><span class="cam-status">● 在线</span></div>
+                <div class="cam-body"><canvas id="cam4"></canvas><span class="cam-label">数据采集间</span></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ================================================================
+    // 1. 音效引擎
+    // ================================================================
+    let audioCtx = null;
+    let soundNodes = [];
+    let isSoundActive = false;
+
+    function initAudio() {
+        if (audioCtx) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        startAmbient();
+    }
+
+    function startAmbient() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.015, audioCtx.currentTime + 2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        soundNodes.push({ osc, gain });
+
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(110, audioCtx.currentTime);
+        gain2.gain.setValueAtTime(0.008, audioCtx.currentTime);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start();
+        soundNodes.push({ osc: osc2, gain: gain2 });
+
+        schedulePulse();
+    }
+
+    function schedulePulse() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const oscP = audioCtx.createOscillator();
+        const gainP = audioCtx.createGain();
+        oscP.type = 'triangle';
+        oscP.frequency.setValueAtTime(80, now);
+        gainP.gain.setValueAtTime(0, now);
+        gainP.gain.linearRampToValueAtTime(0.035, now + 0.05);
+        gainP.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        oscP.connect(gainP);
+        gainP.connect(audioCtx.destination);
+        oscP.start(now);
+        oscP.stop(now + 0.3);
+        setTimeout(schedulePulse, 2500 + Math.random() * 2000);
+    }
+
+    document.addEventListener('click', () => { if (!audioCtx) initAudio(); }, { once: true });
+
+    // ================================================================
+    // 2. ECharts - 磁场趋势
+    // ================================================================
+    const trendChart = echarts.init(document.getElementById('chartTrend'));
+    const trendMax = 60;
+    let trendData = [];
+    for (let i = 0; i < trendMax; i++) {
+        trendData.push(Math.round((Math.sin(i * 0.1) * 0.5 + i * 0.05 + 1.2) * 100) / 100);
+    }
+    trendChart.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: '4%', right: '4%', top: '10%', bottom: '14%' },
+        xAxis: {
+            type: 'category',
+            data: Array.from({length:trendMax}, (_,i)=>`${i*2}s`),
+            axisLine: { lineStyle: { color: 'rgba(77,201,246,0.08)' } },
+            axisLabel: { color: 'rgba(200,230,255,0.18)', fontSize: 7 },
+            splitLine: { show: false }
+        },
+        yAxis: {
+            type: 'value',
+            name: 'T',
+            min: 0,
+            nameTextStyle: { color: 'rgba(200,230,255,0.18)', fontSize: 7 },
+            axisLine: { show: false },
+            axisLabel: { color: 'rgba(200,230,255,0.18)', fontSize: 7 },
+            splitLine: { lineStyle: { color: 'rgba(77,201,246,0.03)', type: 'dashed' } }
+        },
+        series: [{
+            type: 'line',
+            data: trendData,
+            smooth: true,
+            symbol: 'none',
+            lineStyle: { color: '#4dc9f6', width: 1.5 },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(77,201,246,0.18)'},{offset:1,color:'rgba(77,201,246,0)'}]) }
+        }],
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,20,40,0.85)', borderColor: 'rgba(77,201,246,0.15)', textStyle: { color: '#c8e6ff', fontSize: 9 } }
+    });
+
+    // ================================================================
+    // 3. ECharts - 电流波形（自右向左滚动）
+    // ================================================================
+    const waveChart = echarts.init(document.getElementById('chartWave'));
+    const waveMax = 80;
+    let waveData = [];
+    for (let i = 0; i < waveMax; i++) {
+        waveData.push(Math.round((Math.sin(i * 0.3) * 0.45 + Math.sin(i * 0.08) * 0.2 + 0.6) * 100) / 100);
+    }
+    waveChart.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: '4%', right: '4%', top: '10%', bottom: '14%' },
+        xAxis: {
+            type: 'category',
+            data: Array.from({length:waveMax}, () => ''),
+            axisLine: { lineStyle: { color: 'rgba(77,201,246,0.06)' } },
+            axisLabel: { show: false },
+            splitLine: { show: false },
+            boundaryGap: false
+        },
+        yAxis: {
+            type: 'value',
+            name: 'kA',
+            min: 0,
+            nameTextStyle: { color: 'rgba(200,230,255,0.18)', fontSize: 7 },
+            axisLine: { show: false },
+            axisLabel: { color: 'rgba(200,230,255,0.18)', fontSize: 7 },
+            splitLine: { lineStyle: { color: 'rgba(77,201,246,0.03)', type: 'dashed' } }
+        },
+        series: [{
+            type: 'line',
+            data: waveData,
+            smooth: true,
+            symbol: 'none',
+            lineStyle: { color: '#00ff88', width: 1.5 },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(0,255,136,0.12)'},{offset:1,color:'rgba(0,255,136,0)'}]) },
+            animation: false
+        }],
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,20,40,0.85)', borderColor: 'rgba(0,255,136,0.15)', textStyle: { color: '#c8e6ff', fontSize: 9 } }
+    });
+
+    // ================================================================
+    // 4. Canvas 监控画面
+    // ================================================================
+    function drawCameraFeed(canvasId, baseColor, sceneType) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width || 260;
+        canvas.height = rect.height || 100;
+        const ctx = canvas.getContext('2d');
+
+        function render() {
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, w, h);
+            for (let i = 0; i < 50; i++) {
+                ctx.fillStyle = `rgba(77,201,246,${Math.random() * 0.08})`;
+                ctx.beginPath();
+                ctx.arc(Math.random()*w, Math.random()*h, Math.random()*1.5+0.3, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.strokeStyle = 'rgba(77,201,246,0.025)';
+            ctx.lineWidth = 0.5;
+            for (let x=0; x<w; x+=15) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+            for (let y=0; y<h; y+=15) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+
+            ctx.save();
+            const cx = w/2, cy = h/2;
+            if (sceneType === 1) {
+                ctx.fillStyle = 'rgba(0,180,255,0.03)';
+                ctx.fillRect(w*0.1, h*0.15, w*0.8, h*0.65);
+                ctx.strokeStyle = 'rgba(77,201,246,0.08)';
+                ctx.lineWidth = 0.6;
+                ctx.strokeRect(w*0.1, h*0.15, w*0.8, h*0.65);
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, w*0.14, h*0.2, 0, 0, Math.PI*2);
+                ctx.strokeStyle = 'rgba(0,255,136,0.08)';
+                ctx.stroke();
+            } else if (sceneType === 2) {
+                for (let i=0; i<3; i++) {
+                    const y = h*0.15 + i*h*0.22;
+                    ctx.beginPath();
+                    ctx.moveTo(w*0.02, y);
+                    ctx.lineTo(w*0.35, y);
+                    ctx.quadraticCurveTo(w*0.45, y-h*0.05, w*0.55, y);
+                    ctx.lineTo(w*0.98, y);
+                    ctx.strokeStyle = 'rgba(77,201,246,0.06)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+                ctx.beginPath();
+                ctx.arc(w*0.75, cy, w*0.08, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(0,180,255,0.02)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(77,201,246,0.05)';
+                ctx.stroke();
+            } else if (sceneType === 3) {
+                for (let i=0; i<3; i++) {
+                    const x = w*0.06 + i*w*0.28;
+                    ctx.fillStyle = 'rgba(0,40,80,0.08)';
+                    ctx.fillRect(x, h*0.12, w*0.22, h*0.7);
+                    ctx.strokeStyle = 'rgba(77,201,246,0.04)';
+                    ctx.lineWidth = 0.4;
+                    ctx.strokeRect(x, h*0.12, w*0.22, h*0.7);
+                    ctx.fillStyle = i%2===0 ? 'rgba(0,255,136,0.1)' : 'rgba(255,215,0,0.06)';
+                    ctx.fillRect(x+w*0.04, h*0.18, w*0.14, h*0.03);
+                }
+            } else {
+                for (let i=0; i<2; i++) {
+                    const x = w*0.08 + i*w*0.42;
+                    ctx.fillStyle = 'rgba(0,25,50,0.12)';
+                    ctx.fillRect(x, h*0.18, w*0.35, h*0.55);
+                    ctx.strokeStyle = 'rgba(77,201,246,0.03)';
+                    ctx.lineWidth = 0.4;
+                    ctx.strokeRect(x, h*0.18, w*0.35, h*0.55);
+                    ctx.fillStyle = 'rgba(77,201,246,0.02)';
+                    ctx.fillRect(x+w*0.03, h*0.22, w*0.29, h*0.08);
+                    ctx.fillRect(x+w*0.03, h*0.36, w*0.29, h*0.08);
+                }
+            }
+            ctx.restore();
+        }
+        render();
+        setInterval(render, 3500);
+    }
+
+    drawCameraFeed('cam1', '#051525', 1);
+    drawCameraFeed('cam2', '#041820', 2);
+    drawCameraFeed('cam3', '#0a1020', 3);
+    drawCameraFeed('cam4', '#061a2a', 4);
+
+    // ================================================================
+    // 5. 时钟 & 计时器
+    // ================================================================
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('clockDisplay').textContent =
+            `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    let runSeconds = 45 * 60 + 37;
+    setInterval(() => {
+        runSeconds++;
+        document.getElementById('runTime').textContent =
+            `${String(Math.floor(runSeconds/3600)).padStart(2,'0')}:${String(Math.floor((runSeconds%3600)/60)).padStart(2,'0')}:${String(runSeconds%60).padStart(2,'0')}`;
+    }, 1000);
+
+    // ================================================================
+    // 6. 实时数据刷新（各界面联动更新）
+    // ================================================================
+    let systemMode = 'running'; // running | standby | shutdown
+    let targetCurrent = 12.45;
+    let actualCurrent = 12.45;
+    let alarmActive = false;
+    let logEntries = [];
+
+    function addLog(type, msg) {
+        const now = new Date();
+        const time = `[${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}]`;
+        const cls = type === 'ok' ? 'log-ok' : type === 'warn' ? 'log-warn' : type === 'err' ? 'log-err' : 'log-info';
+        const prefix = type === 'ok' ? '✓' : type === 'warn' ? '⚠' : type === 'err' ? '✗' : 'ℹ';
+        logEntries.push({ time, cls, text: `${prefix} ${msg}` });
+        if (logEntries.length > 200) logEntries.shift();
+        renderLog();
+    }
+
+    function renderLog() {
+        const el = document.getElementById('statusLog');
+        el.innerHTML = logEntries.slice(-50).map(e =>
+            `<div class="log-entry"><span class="log-time">${e.time}</span><span class="${e.cls}">${e.text}</span></div>`
+        ).join('');
+        el.scrollTop = el.scrollHeight;
+    }
+
+    // 初始化日志
+    addLog('ok', '系统初始化完成');
+    addLog('info', '低温系统就绪 4.2K');
+    addLog('ok', '线圈绝缘测试通过');
+    addLog('info', '励磁电流爬升中...');
+
+    // 电流滑块
+    const currentSlider = document.getElementById('currentSlider');
+    const currentDisplay = document.getElementById('currentDisplay');
+    const paramCurrent = document.getElementById('paramCurrent');
+
+    currentSlider.addEventListener('input', function() {
+        targetCurrent = parseFloat(this.value);
+        currentDisplay.textContent = targetCurrent.toFixed(2) + ' kA';
+        addLog('info', `目标电流设定为 ${targetCurrent.toFixed(2)} kA`);
+    });
+
+    // 控制按钮
+    document.getElementById('btnStartup').addEventListener('click', function() {
+        if (systemMode === 'running') return;
+        systemMode = 'running';
+        document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('ok', '系统启动 · 进入运行模式');
+        document.querySelector('[data-led="power"] .led-circle').className = 'led-circle green';
+        document.querySelector('[data-led="power"] .led-value').style.color = '#00ff88';
+        document.querySelector('[data-led="power"] .led-value').textContent = '●';
+    });
+
+    document.getElementById('btnStandby').addEventListener('click', function() {
+        systemMode = 'standby';
+        document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('warn', '系统进入待机模式');
+        document.querySelector('[data-led="power"] .led-circle').className = 'led-circle yellow';
+        document.querySelector('[data-led="power"] .led-value').style.color = '#ffd700';
+        document.querySelector('[data-led="power"] .led-value').textContent = '◆';
+    });
+
+    document.getElementById('btnShutdown').addEventListener('click', function() {
+        systemMode = 'shutdown';
+        document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('warn', '⚠ 系统正在停机...');
+        setTimeout(() => addLog('ok', '系统已安全停机'), 1500);
+        document.querySelector('[data-led="power"] .led-circle').className = 'led-circle off';
+        document.querySelector('[data-led="power"] .led-value').style.color = 'rgba(200,230,255,0.15)';
+        document.querySelector('[data-led="power"] .led-value').textContent = '○';
+    });
+
+    document.getElementById('btnQuenchTest').addEventListener('click', function() {
+        addLog('err', '⚠⚠⚠ 失超模拟触发！');
+        alarmActive = true;
+        document.querySelector('[data-led="quench"] .led-circle').className = 'led-circle red';
+        document.querySelector('[data-led="quench"] .led-value').style.color = '#ff4444';
+        document.querySelector('[data-led="quench"] .led-value').textContent = '●';
+        // 闪烁效果
+        let blinkCount = 0;
+        const blinkInt = setInterval(() => {
+            const led = document.querySelector('[data-led="quench"] .led-circle');
+            if (led) led.style.opacity = blinkCount % 2 === 0 ? '0.2' : '1';
+            blinkCount++;
+            if (blinkCount > 10) {
+                clearInterval(blinkInt);
+                document.querySelector('[data-led="quench"] .led-circle').className = 'led-circle green';
+                document.querySelector('[data-led="quench"] .led-circle').style.opacity = '1';
+                document.querySelector('[data-led="quench"] .led-value').style.color = '#00ff88';
+                document.querySelector('[data-led="quench"] .led-value').textContent = '●';
+                alarmActive = false;
+                addLog('ok', '失超保护系统自检恢复');
+            }
+        }, 300);
+        // 参数抖动
+        const paramEls = document.querySelectorAll('.param-item .value');
+        const origColors = ['cyan','green','orange','pink'];
+        let shakeCount = 0;
+        const shakeInt = setInterval(() => {
+            paramEls.forEach((el, i) => {
+                el.className = 'value red';
+                el.style.opacity = Math.random() > 0.5 ? '1' : '0.3';
+            });
+            shakeCount++;
+            if (shakeCount > 6) {
+                clearInterval(shakeInt);
+                paramEls.forEach((el, i) => {
+                    el.className = 'value ' + origColors[i];
+                    el.style.opacity = '1';
+                });
+            }
+        }, 200);
+    });
+
+    document.getElementById('btnResetLog').addEventListener('click', function() {
+        logEntries = [];
+        addLog('info', '日志已清空');
+    });
+
+    // 显示模式切换
+    document.getElementById('modeNormal').addEventListener('click', function() {
+        document.querySelectorAll('[id^="mode"]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('info', '切换至标准显示模式');
+    });
+    document.getElementById('modeDetail').addEventListener('click', function() {
+        document.querySelectorAll('[id^="mode"]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('info', '切换至详细显示模式');
+    });
+    document.getElementById('modeCompact').addEventListener('click', function() {
+        document.querySelectorAll('[id^="mode"]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        addLog('info', '切换至精简显示模式');
+    });
+
+    // ================================================================
+    // 7. 全局实时刷新循环（每 200ms 更新数据）
+    // ================================================================
+    setInterval(() => {
+        // 实际电流跟随目标
+        const diff = targetCurrent - actualCurrent;
+        actualCurrent += diff * 0.05;
+        if (Math.abs(diff) < 0.01) actualCurrent = targetCurrent;
+
+        // 更新参数
+        const noise = (Math.random() - 0.5) * 0.06;
+        const displayCurrent = (actualCurrent + noise);
+        const voltage = (displayCurrent * 0.175 + Math.random() * 0.04).toFixed(2);
+        const field = (displayCurrent * 1.172 + Math.random() * 0.05).toFixed(1);
+        const energy = (displayCurrent * 0.228 + Math.random() * 0.02).toFixed(2);
+
+        paramCurrent.innerHTML = displayCurrent.toFixed(2) + ' <span class="unit">kA</span>';
+        document.getElementById('paramVoltage').innerHTML = voltage + ' <span class="unit">V</span>';
+        document.getElementById('paramField').innerHTML = field + ' <span class="unit">T</span>';
+        document.getElementById('paramEnergy').innerHTML = energy + ' <span class="unit">MJ</span>';
+
+        // 更新趋势图（添加新点，移除最旧点）
+        const tSeries = trendChart.getModel().getSeries()[0].getData();
+        if (tSeries) {
+            const tVals = tSeries.getValues('value', []);
+            tVals.shift();
+            tVals.push(parseFloat(field));
+            trendChart.setOption({ series: [{ data: tVals }] });
+        }
+
+        // 更新波形图（自右向左滚动：移除第一个，尾部追加新值）
+        const wSeries = waveChart.getModel().getSeries()[0].getData();
+        if (wSeries) {
+            const wVals = wSeries.getValues('value', []);
+            wVals.shift();
+            const newVal = Math.round((Math.sin(Date.now() * 0.003) * 0.4 + Math.sin(Date.now() * 0.01) * 0.2 + 0.5 + Math.random() * 0.15) * 100) / 100;
+            wVals.push(newVal);
+            waveChart.setOption({ series: [{ data: wVals }] });
+        }
+
+        // 更新健康度（微波动）
+        const healthEl = document.getElementById('healthValue');
+        const healthFill = document.getElementById('healthFill');
+        let hVal = parseInt(healthEl.textContent);
+        hVal += Math.floor(Math.random() * 3) - 1;
+        hVal = Math.max(75, Math.min(99, hVal));
+        healthEl.textContent = hVal + '%';
+        healthFill.style.width = hVal + '%';
+
+        // 设备在线数
+        const onlineEl = document.getElementById('deviceOnline');
+        const online = 6 + Math.floor(Math.random() * 3);
+        onlineEl.textContent = `设备在线: ${online}/8`;
+
+        // 数据延迟
+        const latencyEl = document.getElementById('dataLatency');
+        const lat = 8 + Math.floor(Math.random() * 15);
+        latencyEl.textContent = `数据延迟: ${lat}ms`;
+
+        // 更新工作计划（模拟进度）
+        const now = new Date();
+        const sec = now.getSeconds();
+        if (sec % 15 === 0 && Math.random() > 0.7) {
+            const steps = ['step3','step4','step5','step6'];
+            for (const s of steps) {
+                const el = document.getElementById(s);
+                if (!el) continue;
+                const statusEl = el.querySelector('.step-status');
+                if (statusEl && statusEl.classList.contains('pending')) {
+                    statusEl.className = 'step-status doing';
+                    statusEl.textContent = '●';
+                    addLog('info', `工作计划: ${s.replace('step','步骤')} 开始执行`);
+                    break;
+                } else if (statusEl && statusEl.classList.contains('doing')) {
+                    statusEl.className = 'step-status done';
+                    statusEl.textContent = '✓';
+                    addLog('ok', `工作计划: ${s.replace('step','步骤')} 已完成`);
+                    break;
+                }
+            }
+        }
+
+    }, 200);
+
+    // ================================================================
+    // 8. 窗口自适应
+    // ================================================================
+    window.addEventListener('resize', () => {
+        trendChart.resize();
+        waveChart.resize();
+    });
+
+    // ================================================================
+    // 9. 键盘快捷键
+    // ================================================================
+    document.addEventListener('keydown', (e) => {
+        if (e.key === '1') document.getElementById('btnStartup').click();
+        if (e.key === '2') document.getElementById('btnStandby').click();
+        if (e.key === '3') document.getElementById('btnShutdown').click();
+        if (e.key === '4') document.getElementById('btnQuenchTest').click();
+        if (e.key === ' ') { e.preventDefault(); currentSlider.value = (parseFloat(currentSlider.value) + 0.5).toFixed(2); currentSlider.dispatchEvent(new Event('input')); }
+    });
+
+    console.log('聚变堆模拟面板已启动 · 快捷键: 1=启动 2=待机 3=停机 4=失超模拟 Space=电流+0.5kA');
+</script>
+</body>
+</html>
