@@ -251,6 +251,7 @@
 <header>
   <div class="logo"><div class="logo-mark"></div><span>NAVX 中枢</span></div>
   <nav class="top-links">
+    <a href="#mine">我的网站</a>
     <a href="#dev">开发</a>
     <a href="#design">设计</a>
     <a href="#ai">AI</a>
@@ -278,14 +279,15 @@
 
 <main>
   <div class="stats reveal">
-    <div class="stat"><b>128</b><span>优质站点</span></div>
-    <div class="stat"><b>9</b><span>核心分类</span></div>
+    <div class="stat"><b id="stSites">-</b><span>优质站点</span></div>
+    <div class="stat"><b id="stCats">-</b><span>核心分类</span></div>
     <div class="stat"><b>0.08s</b><span>平均跳转</span></div>
     <div class="stat"><b>7×24</b><span>在线监控</span></div>
   </div>
 
   <div class="tabs" id="tabs">
     <div class="tab active" data-cat="all">全部</div>
+    <div class="tab" data-cat="mine">我的网站</div>
     <div class="tab" data-cat="dev">开发</div>
     <div class="tab" data-cat="design">设计</div>
     <div class="tab" data-cat="ai">AI</div>
@@ -302,6 +304,24 @@
 
 <script>
 const DATA = [
+  {cat:'mine', name:'我的网站', items:[
+    {t:'SecToolKit 安全工具箱', d:'43 款网络安全工具速查 + 模拟演示终端', i:'S', u:'https://allen-00102.github.io/sectoolkit/'},
+    {t:'NeuraLab AI 训练控制台', d:'切尔诺贝利操作模拟进化版', i:'N', u:'https://allen-00102.github.io/chernobyl-simulator/'},
+    {t:'ATC 空管雷达模拟器', d:'多屏空管雷达模拟 v5.1 · 语音对话系统', i:'A', u:'https://allen-00102.github.io/atc-simulator/'},
+    {t:'超大规模电网操控台', d:'电网调度模拟 · 114514 节点', i:'电', u:'https://allen-00102.github.io/grid-console/'},
+    {t:'聚变堆测试面板', d:'中心螺管高温超导线圈性能测试模拟', i:'聚', u:'https://allen-00102.github.io/nav-site/fusion-console/'},
+    {t:'太阳能电站总控平台', d:'太阳能电站演示系统总控', i:'阳', u:'https://allen-00102.github.io/solar-console/'},
+    {t:'核爆操作台模拟器', d:'核爆操作台模拟控制台', i:'核', u:'https://allen-00102.github.io/nuke-console/'},
+    {t:'飞行驾驶模拟器', d:'飞行仪表与操控模拟', i:'飞', u:'https://allen-00102.github.io/flight-sim/'},
+    {t:'第一人称赛车驾驶', d:'第一人称视角赛车驾驶模拟', i:'赛', u:'https://allen-00102.github.io/racing-sim/'},
+    {t:'星际射手', d:'飞机大战射击 · 音效与无敌模式', i:'射', u:'https://allen-00102.github.io/mini-game/'},
+    {t:'命运代码：侵入', d:'数字侦探主题黑客解谜游戏', i:'H', u:'https://allen-00102.github.io/fate-hack-game/'},
+    {t:'多参数监护模拟器', d:'心电与多参数医疗监护模拟', i:'ECG', u:'https://allen-00102.github.io/nav-site/ecg-monitor/'},
+    {t:'Linux 终端监控', d:'Linux 终端监控模拟界面', i:'L', u:'https://allen-00102.github.io/nav-site/linux-monitor/'},
+    {t:'灵犀渗透测试工具集', d:'渗透测试工具界面合集', i:'P', u:'https://allen-00102.github.io/nav-site/pentest-console/'},
+    {t:'Admin Pro 后台管理', d:'通用后台管理系统界面', i:'Ad', u:'https://allen-00102.github.io/nav-site/admin-dashboard/'},
+    {t:'比特币与股票监控', d:'比特币与股票实时行情面板', i:'币', u:'https://allen-00102.github.io/nav-site/coin-stock-monitor/'}
+  ]},
   {cat:'dev', name:'开发与代码', items:[
     {t:'GitHub', d:'全球最大的代码托管平台', i:'</>', u:'https://github.com'},
     {t:'MDN Web Docs', d:'Web 技术权威文档', i:'MD', u:'https://developer.mozilla.org'},
@@ -382,6 +402,8 @@ document.getElementById('tabs').addEventListener('click', e => {
 
 /* 搜索：本地过滤 + 直接跳转 */
 const ALL = DATA.flatMap(s => s.items.map(i => ({...i, cat:s.name})));
+document.getElementById('stSites').textContent = ALL.length;
+document.getElementById('stCats').textContent = DATA.length;
 const input = document.getElementById('search');
 const sug = document.getElementById('suggests');
 
